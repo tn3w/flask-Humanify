@@ -1,0 +1,36 @@
+name: Semgrep
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "54 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      # Version 1.190.0
+      IMAGE: semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: >
+          docker run --rm -v "$PWD:/src" "$IMAGE" semgrep scan --metrics off
+          --config p/default --config p/python --config p/javascript --config p/github-actions --config p/secrets
+          --severity WARNING --severity ERROR
+          --sarif --output semgrep.sarif
+
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
